@@ -1,0 +1,484 @@
+.Dd December 22, 2026
+.Dt PDFSEARCH 1
+.Os
+.Sh NAME
+.Nm pdfsearch
+.Nd search a PDF document and show the matches in context
+.Sh SYNOPSIS
+.Nm
+.Op Fl AhinaqRrSsTwL
+.Op Fl C Ar lines
+.Op Fl f Ar page
+.Op Fl l Ar page
+.Op Fl o Ar file
+.Op Fl \-color Ns = Ns Ar when
+.Op Fl e Ar term ...
+.Ar file | Ar URL
+.Op Ar word ...
+.Pp
+.Nm
+.Sh DESCRIPTION
+.Nm
+extracts the text of a PDF document, searches it, and presents every match
+together with the surrounding lines, grouped by page.
+The PDF may be a local file or an
+.Li http://
+or
+.Li https://
+URL.
+.Pp
+Unlike a line-by-line
+.Xr grep 1
+over
+.Xr pdftotext 1
+output,
+.Nm
+searches each page as a whole.
+A phrase such as
+.Dq flight instructor
+is therefore found even when the line break in the PDF falls between the two
+words, when a word is hyphenated across two lines, or when the document uses
+typographic ligatures such as
+.Dq fi
+and
+.Dq fl .
+.Pp
+If no file is given and standard input is a terminal,
+.Nm
+prompts for the file or URL and for the search term, and then stays in the
+interactive browser described under
+.Sx INTERACTIVE MODE .
+.Pp
+Words following the file name are joined with single spaces into one phrase.
+Thus
+.Ql pdfsearch doc.pdf instrument rating
+searches for the phrase
+.Dq instrument rating ,
+not for either word separately.
+Quote a term that contains shell metacharacters.
+.Pp
+The options are as follows:
+.Ss Search options
+.Bl -tag -width Ds
+.It Fl e Ar term , Fl \-expr Ns = Ns Ar term
+Add a search term.
+May be given repeatedly; a page or passage matches if any term matches.
+When
+.Fl e
+is used, no plain words may follow the file name.
+.It Fl a , Fl \-all
+With several terms, report only pages that contain
+.Em all
+of the terms.
+All matches of every term on such pages are shown.
+.It Fl w , Fl \-word
+Match whole words only.
+A match must not be directly preceded or followed by a letter, digit or
+underscore.
+This is the way to search for short abbreviations:
+.Ql IR
+without
+.Fl w
+also matches
+.Dq first
+and
+.Dq directive .
+.It Fl r , Fl \-regex
+Treat each term as a POSIX extended regular expression
+.Pq see Xr re_format 7 .
+.It Fl s , Fl \-case
+Match case-sensitively.
+The default is case-insensitive.
+.It Fl f Ar page , Fl \-first Ns = Ns Ar page
+.It Fl l Ar page , Fl \-last Ns = Ns Ar page
+Extract only the given range of PDF pages.
+Page numbers in the output start at the value of
+.Fl f .
+Useful for large regulations when only one part is of interest.
+.It Fl L , Fl \-layout
+Preserve the physical layout of the page
+.Pq see Fl layout No in Xr pdftotext 1 .
+This keeps tables and columns aligned, but text from adjacent columns may then
+be interleaved, which makes phrase searching less reliable.
+.El
+.Ss Output options
+.Bl -tag -width Ds
+.It Fl C Ar lines , Fl \-context Ns = Ns Ar lines
+Show
+.Ar lines
+lines of context before and after each match.
+The default is 3; the maximum is 200.
+Context never crosses a page boundary.
+Matches whose context overlaps are merged into a single result.
+.It Fl S , Fl \-summary
+Print only the summary header: counts, the page map and the busiest pages.
+.It Fl o Ar file , Fl \-output Ns = Ns Ar file
+Write the complete results to
+.Ar file
+instead of the terminal, and exit.
+If the name ends in
+.Pa .md
+or
+.Pa .markdown
+the output is Markdown; otherwise it is plain text.
+Matches are shown in bold
+.Pq Ql **match**
+in Markdown, and enclosed in guillemets or, with
+.Fl A ,
+in
+.Ql >>
+and
+.Ql <<
+in plain text.
+.It Fl i , Fl \-interactive
+After showing the results, stay in the interactive browser.
+Without this option
+.Nm
+returns to the shell when the pager exits.
+.It Fl n , Fl \-batch
+Batch mode: never use a pager and never start the interactive browser.
+Output goes straight to standard output.
+.It Fl A , Fl \-ascii
+Use only ASCII drawing characters.
+.It Fl \-color Ns = Ns Ar when
+.Ar when
+is
+.Cm auto
+(the default),
+.Cm always
+or
+.Cm never .
+.It Fl q , Fl \-quiet
+Suppress status messages such as
+.Dq Extracting text from PDF... .
+.El
+.Ss Input and cache options
+.Bl -tag -width Ds
+.It Fl T , Fl \-text
+The input file is already-extracted text rather than a PDF, with pages
+separated by form feed characters, as written by
+.Xr pdftotext 1 .
+.It Fl R , Fl \-refresh
+Ignore any cached extraction and extract again.
+.It Fl N , Fl \-no-cache
+Do not read or write the cache.
+.It Fl h , Fl \-help
+Print a usage summary and exit.
+.El
+.Sh MATCHING
+Text is prepared before searching as follows:
+.Bl -bullet
+.It
+Each page is flattened into one string: line breaks and runs of spaces become a
+single space.
+.It
+A word split with a hyphen at the end of a line is rejoined if the next line
+begins with a lower-case letter, so
+.Dq instruc-
+at the end of one line and
+.Dq tor
+at the start of the next is searched as
+.Dq instructor .
+A genuine compound such as
+.Dq well-known
+broken in the same way is joined too, and will then not match a search for
+.Dq well-known .
+.It
+Ligatures
+.Pq Dq fi , fl , ff , ffi , ffl , st
+are expanded to ordinary letters.
+Non-breaking and thin spaces become spaces, soft hyphens and zero-width
+characters are dropped, and curly quotes and Unicode hyphens become the plain
+ASCII characters, so that searches typed on a keyboard match.
+.It
+Control characters, including terminal escape sequences, are removed, so that
+a hostile document cannot affect your terminal.
+.El
+.Pp
+The search terms receive the same treatment, so pasting a term from a PDF
+works.
+Overlapping matches from different terms are merged and highlighted as one.
+Matches are reported with the page and line on which they start and are
+highlighted on every line they span.
+.Pp
+Case-insensitive matching is limited to ASCII letters.
+In regular expressions the anchors
+.Ql ^
+and
+.Ql $
+refer to the start and end of the page text, not of each line.
+.Pp
+Page numbers are PDF page indexes, counted from the first page of the file.
+They often differ from the page numbers printed in a document, which may use
+roman numerals for the front matter or a scheme such as
+.Dq 3-14 .
+Output therefore labels them
+.Dq PDF page .
+.Sh OUTPUT
+The results begin with a summary box:
+.Bd -literal -offset indent
+┌─ aim-2025-1_rac-e.pdf
+ │  Pages   412  (PDF p.1–412)  ·  28331 lines
+ │  Search  "instrument rating"  [whole word]
+ │  Found   37 matches in 29 results on 21 pages
+ │  Map     p1 ▁▁··▃▇█▁····▂ p412
+ │  Busiest p.88 5   p.14 4
+└──
+.Ed
+.Pp
+The
+.Em map
+divides the document into up to 60 equal cells; the height of each bar shows
+how many matches fall in that stretch of pages, so the distribution of hits
+through the document can be seen at a glance.
+.Pp
+Below the summary, results are grouped under a heading for each page.
+Each result is numbered
+.Pq Dq Result 4/29
+and gives its line range.
+Inside a result, every line has a dimmed line number; lines containing a match
+are marked with a triangular arrow in the margin and the matched text is
+highlighted.
+Context lines are dimmed.
+Long lines are wrapped at word boundaries to the terminal width, with the
+gutter preserved.
+.Pp
+Colour and Unicode box-drawing are used only when standard output is a
+terminal and the locale is UTF-8.
+Otherwise, or with
+.Fl A ,
+ASCII characters are used: the margin marker becomes
+.Ql >
+and matches are enclosed in
+.Ql >>
+and
+.Ql << .
+.Fl \-color Ns = Ns Cm always
+forces colour when piping into
+.Ql less -R .
+.Pp
+When standard output is a terminal and
+.Fl n
+is not given, the output is sent through a pager.
+.Sh INTERACTIVE MODE
+With
+.Fl i ,
+or when started with no arguments,
+.Nm
+shows the results and then prompts for commands.
+The pager runs for each display, so long output can be scrolled and
+.Ql q
+leaves the pager and returns to the prompt.
+.Bl -tag -width "/text" -offset indent
+.It Ar N
+Show result
+.Ar N
+with 10 lines of context.
+.It Ar N Ns - Ns Ar M
+Show results
+.Ar N
+through
+.Ar M .
+.It Cm n , Cm p
+Show the next or previous result.
+.It Cm pg Ar N
+Show the whole of PDF page
+.Ar N
+with all matches highlighted.
+.It Cm c Ar N
+Change the context size to
+.Ar N
+lines
+.Pq 0 to 200
+and show all results again.
+.It Cm / Ns Ar text
+Search for
+.Ar text
+as a new single term, using the same options, without extracting the PDF
+again.
+.It Cm a
+Show all results again.
+.It Cm h
+Show a command summary.
+.It Cm q
+Quit.
+.El
+.Sh ENVIRONMENT
+.Bl -tag -width "XDG_CACHE_HOME"
+.It Ev PAGER
+Pager used for terminal output; default
+.Xr less 1 .
+If the pager's name does not contain
+.Dq less ,
+colour is turned off.
+.It Ev LESS
+If unset,
+.Nm
+sets it to
+.Ql -RFX
+so that colour works, short output is not paged, and the screen is not cleared.
+.It Ev NO_COLOR
+If set, colour is disabled unless
+.Fl \-color Ns = Ns Cm always
+is given.
+.It Ev TERM
+Colour is disabled when this is
+.Ql dumb .
+.It Ev COLUMNS
+Terminal width when it cannot be read from the terminal.
+Wrapping is limited to 120 columns.
+.It Ev LC_ALL , LC_CTYPE , LANG
+Examined in that order; if the first one set mentions UTF-8, Unicode drawing
+characters are used.
+.It Ev XDG_CACHE_HOME , HOME
+Locate the cache directory.
+.It Ev TMPDIR
+Location for temporary files; default
+.Pa /tmp .
+.It Ev PATH
+Used to find
+.Xr pdftotext 1 ,
+.Xr fetch 1
+and
+.Li curl .
+.El
+.Sh FILES
+.Bl -tag -width "$XDG_CACHE_HOME/pdfsearch/" -compact
+.It Pa ~/.cache/pdfsearch/
+Cache of extracted text, one file per document and option set.
+.It Pa $XDG_CACHE_HOME/pdfsearch/
+Used instead if
+.Ev XDG_CACHE_HOME
+is set.
+.It Pa $TMPDIR/pdfsearch.XXXXXX/
+Private directory for downloaded PDFs and, with
+.Fl N ,
+extracted text; removed on exit.
+.El
+.Pp
+Cached files are keyed on the file's real path, modification time and size
+(or on the URL), together with the
+.Fl f ,
+.Fl l
+and
+.Fl L
+settings.
+A modified local file is therefore re-extracted automatically.
+A URL is cached by address only; use
+.Fl R
+to fetch a changed document again.
+The cache is never pruned; delete the directory to clear it.
+.Sh EXIT STATUS
+Status 0 means at least one match was found (or
+.Fl h
+was requested); 1 means no match was found or an error occurred, so
+.Nm
+can be used in shell conditionals.
+If terminated by a signal,
+.Nm
+removes its temporary files and exits with 128 plus the signal number.
+.Sh EXAMPLES
+Find a phrase and see three lines of context around each hit:
+.Pp
+.Dl pdfsearch aim-2025-1_rac-e.pdf instrument rating
+.Pp
+Search for the abbreviation IR as a whole word only, two lines of context:
+.Pp
+.Dl pdfsearch -w -C 2 manual.pdf IR
+.Pp
+Pages mentioning both terms:
+.Pp
+.Dl pdfsearch -a -e transponder -e squawk doc.pdf
+.Pp
+A regular expression; the backslashes match literal parentheses rather than
+ERE grouping:
+.Pp
+.Dl pdfsearch -r doc.pdf 'PPL\e(A\e)|CPL\e(A\e)'
+.Pp
+Overview of where a term occurs, without the results:
+.Pp
+.Dl pdfsearch -S doc.pdf clearance
+.Pp
+Search only pages 100 to 140 and browse interactively:
+.Pp
+.Dl pdfsearch -i -f 100 -l 140 doc.pdf holding
+.Pp
+Save the results as a Markdown report with the citations:
+.Pp
+.Dl pdfsearch -o report.md doc.pdf 'lateral entry'
+.Pp
+Search a PDF straight from the web:
+.Pp
+.Dl pdfsearch https://example.org/regulation.pdf 'skill test'
+.Pp
+Use in a script, printing only the status:
+.Bd -literal -offset indent
+if pdfsearch -n -q -S doc.pdf 'Part-FCL' >/dev/null; then
+	echo "mentioned"
+fi
+.Ed
+.Pp
+Pipe coloured output through a pager of your choice:
+.Pp
+.Dl pdfsearch --color=always -n doc.pdf term | less -R
+.Sh DIAGNOSTICS
+.Bl -diag
+.It pdfsearch: empty search term
+The term was empty or contained only spaces.
+.It pdfsearch: pdftotext not found
+Install the poppler utilities:
+.Ql pkg install poppler-utils
+on
+.Fx ,
+.Ql apt install poppler-utils
+on Debian and Ubuntu.
+.It pdfsearch: text extraction failed
+.Xr pdftotext 1
+returned an error; the PDF may be encrypted or damaged.
+.It pdfsearch: no text found
+The PDF contains only page images.
+Run it through OCR first, for example with
+.Li ocrmypdf .
+.It pdfsearch: the server did not return a valid PDF
+The download was an HTML page, typically an anti-bot challenge (after trying
+.Xr fetch 1
+and, if available,
+.Li curl ) .
+Download the file with a browser and run
+.Nm
+on the local copy.
+.It pdfsearch: neither 'fetch' nor 'curl' is installed
+URLs need one of them.
+.It pdfsearch: write error on 'file'
+Writing or flushing the export file given to
+.Fl o
+failed.
+.It pdfsearch: bad regular expression
+The message from
+.Xr regcomp 3
+follows.
+.El
+.Sh SEE ALSO
+.Xr fetch 1 ,
+.Xr grep 1 ,
+.Xr less 1 ,
+.Xr pdftotext 1 ,
+.Xr re_format 7
+.Sh AUTHORS
+.An "Barry Martin" Aq Mt zrqo@proton.me
+.Sh BUGS
+Case-insensitive search does not fold non-ASCII letters.
+Compounds broken at a line end after a hyphen are joined, so they cannot be
+found by their hyphenated form.
+Text inside images is not searched.
+Wide (East Asian) characters count as one column when wrapping.
+.Sh SECURITY CONSIDERATIONS
+External programs are started directly with
+.Xr execvp 3 ,
+never through a shell, so file names and URLs cannot inject commands.
+Text from the document has control characters removed before it is displayed.
+Downloaded files are kept in a private temporary directory.
+The
+.Dq Mozilla
+user-agent string is sent with downloads so that sites that block unknown
+clients can be reached; this does not defeat active anti-bot challenges.
