@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2026, Barry Martin
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+/*
  * pdfsearch - search a PDF (local file or URL) and show matches in context.
  *
  * Build:   cc -O2 -Wall -Wextra -o pdfsearch pdfsearch.c
